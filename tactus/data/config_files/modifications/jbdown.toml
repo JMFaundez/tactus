@@ -1,22 +1,32 @@
 # Example configuration for the jbdown suite.
 
 [general]
-  case = "jbdown_@DOMAIN@_@YMD_START@_@HH_START@"
+  case = "jbdown_test_@DOMAIN@"
   cnmexp = "JBDA"
 
 [general.times]
-  start = "2026-10-01T00:00:00Z" 
-  end = "2026-10-03T21:00:00Z" 
+  start = "2026-11-06T00:00:00Z" 
+  end = "2026-11-08T21:00:00Z" 
   cycle_length = "PT3H"
   forecast_range = "PT3H"
 
 [boundaries]
   bdint = "PT3H"
   max_interpolation_tasks = 4
+
 [eps.general]
-  members = [1, 2, 3, 4]
+  members = "0:4"
+
 [eps.member_settings.boundaries.ifs]
-  bdmember = [1, 2, 3, 4]
+  bdmember = "0:4" 
+
+[boundaries.ifs]
+  selection = "IFSENS"
+
+[mars.IFSENS]
+  start_date = "-P14D"
+[domain]
+  tstep = 30
 
 [jb]
   #dtgbeg = "2020-06-01T00:00:00Z"   # optional; defaults to general.times.start
@@ -42,13 +52,10 @@
   use_festat = true
 
 [submission]
-#  bindir = "/path/to/ial/bin"
   max_ecf_tasks = 24
-
 
 [cleaning.CycleCleaning.archive]
   active = false
-
 
 [submission.task_exceptions.Festat]
   NPROC = 96
