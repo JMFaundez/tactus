@@ -72,3 +72,9 @@ c903_domain:
   - empty
   - fa_names
   - f4_c903_domain
+
+screen4d:
+  - ${master_common}
+  - f4_@CSC@
+  - namgfl_@BDMODEL@
+  - f4_screen4d

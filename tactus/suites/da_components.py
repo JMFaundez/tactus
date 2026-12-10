@@ -305,18 +305,34 @@ class VariationalFamily(EcflowSuiteFamily):
             ecf_files_remotely=ecf_files_remotely,
         )
         oopsvar_trigger = combine_triggers([obs_family, blendsur_node, trigger])
-
-        # OOPS Var: a single OOVAR call handles screening + minimization.
-        EcflowSuiteTask(
-            "OopsVar",
-            self,
-            config,
-            task_settings,
-            ecf_files,
-            input_template=input_template,
-            trigger=oopsvar_trigger,
-            ecf_files_remotely=ecf_files_remotely,
-        )
+        method = config.get("da.upper_air.method", "3DVAR")
+        if method == "4DVAR":
+            # IFS-style 4D-Var: screening (configuration 002) over the DA
+            # window, writing the screened CCMA and the model state for the
+            # minimisation.
+            EcflowSuiteTask(
+                "Screening",
+                self,
+                config,
+                task_settings,
+                ecf_files,
+                input_template=input_template,
+                trigger=oopsvar_trigger,
+                variables={"ARGS": "da_stream=upper_air"},
+                ecf_files_remotely=ecf_files_remotely,
+            )
+        else:
+            # OOPS Var: a single OOVAR call handles screening + minimization.
+            EcflowSuiteTask(
+                "OopsVar",
+                self,
+                config,
+                task_settings,
+                ecf_files,
+                input_template=input_template,
+                trigger=oopsvar_trigger,
+                ecf_files_remotely=ecf_files_remotely,
+            )
 
 
 # ---------------------------------------------------------------------------

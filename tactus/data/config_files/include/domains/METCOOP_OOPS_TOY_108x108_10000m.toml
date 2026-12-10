@@ -1,0 +1,12 @@
+[domain]
+  gridtype = "linear"
+  name = "METCOOP_4DV_OOPS"
+  nimax = 97
+  njmax = 97
+  tstep = 120
+  xdx = 10000
+  xdy = 10000
+  xlat0 = 61.5
+  xlatcen =61.967
+  xlon0 = 1.0
+  xloncen = 10.9

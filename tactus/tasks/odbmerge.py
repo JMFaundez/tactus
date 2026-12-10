@@ -1,6 +1,16 @@
-"""ODB merge task — merges per-obstype ECMA subbases into a single ECMA database.
+"""ODB merge task: merges per-obstype ECMA subbases into a single ECMA database.
 
 Uses the SHUFFLE binary and merge_ioassign.
+
+For 4D-Var streams (``da.<stream>.method = "4DVAR"``) the merge follows the
+HARMONIE ``Merge_4d.sh`` semantics: the merged ECMA is built as a time-slotted
+virtual base for the screening (configuration 002). The shuffle is given the
+analysis base date (``-B``), the observation window margins (``-L``/``-R``)
+and the number of time slots (``-T``); the pool count is taken from the
+merged ``ECMA.dd``. For 3D-Var streams the behaviour is unchanged.
+
+This file is the tactusify-da (bstrajnar/tactus PR #1) version of the task
+plus the 4D-Var additions, which are marked with ``# 4D-Var:`` comments.
 
 """
 
@@ -21,7 +31,7 @@ def _has_observations(ecma_dir):
 
     An ODB pool directory contains one file per table. When BATOR produces an
     empty database the pools carry only `desc` and `timeslot_index`, with no
-    `hdr` at all — that is the condition this detects.
+    `hdr` at all; that is the condition this detects.
 
     Args:
         ecma_dir (str): Path to an ECMA.<obstype> subbase directory.
@@ -43,8 +53,9 @@ def _has_observations(ecma_dir):
 class OdbMerge(Task):
     """Merge all successfully completed BATOR subbases into one ECMA ODB.
 
-    The merged ECMA database is archived to the DA scratch directory so that
-    downstream tasks (surface or upper-air analysis) can access it.
+    The merged ECMA database is archived to the DA work area (system value
+    ``dadir``) so that downstream tasks (surface or upper-air analysis) can
+    access it.
     """
 
     def __init__(self, config):
@@ -63,6 +74,49 @@ class OdbMerge(Task):
             self.obs.family,
             sorted(self.obs.obs_types),
         )
+
+        # 4D-Var: merge settings from the stream configuration. The margins
+        # default to the BATOR window of this stream, expressed in minutes
+        # around the analysis time (negative left, positive right).
+        self.method = config.get(f"da.{self.obs.family}.method", "3DVAR")
+        scfg = f"da.{self.obs.family}.shuffle"
+        self.shuffle_timeslots = int(config.get(f"{scfg}.timeslots", 10))
+        left_default = int(self.obs.bator_window_shift.total_seconds() // 60)
+        right_default = int(
+            (self.obs.bator_window_shift + self.obs.bator_window_len).total_seconds()
+            // 60
+        )
+        self.shuffle_left_margin = config.get(f"{scfg}.left_margin", left_default)
+        self.shuffle_right_margin = config.get(f"{scfg}.right_margin", right_default)
+        logger.debug(
+            "OdbMerge: method={} timeslots={} margins=[{}, {}]",
+            self.method,
+            self.shuffle_timeslots,
+            self.shuffle_left_margin,
+            self.shuffle_right_margin,
+        )
+
+    def _pool_count_from_dd(self, default):
+        """Return the pool count from the merged ECMA.dd, if available.
+
+        Mirrors ``head -5 ECMA.dd | tail -1`` of HARMONIE Merge_4d.sh.
+
+        Args:
+            default (int): Fallback pool count
+
+        Returns:
+            int: Pool count
+        """
+        ddfile = os.path.join(self.wdir, "ECMA", "ECMA.dd")
+        if os.path.isfile(ddfile):
+            with open(ddfile, "r", encoding="utf-8") as fh:
+                lines = fh.readlines()
+            if len(lines) >= 5:
+                try:
+                    return int(lines[4].strip())
+                except ValueError:
+                    logger.warning("OdbMerge: could not parse pool count from {}", ddfile)
+        return default
 
     def execute(self):
         """Merge BATOR subbases and archive merged ECMA ODB."""
@@ -89,7 +143,7 @@ class OdbMerge(Task):
                     continue
                 ecma_src = os.path.join(bator_base_dir, obstype, f"ECMA.{obstype}")
                 if os.path.isdir(ecma_src):
-                    # Skip subbases with no observations inside the domain —
+                    # Skip subbases with no observations inside the domain:
                     # ECMA.dd is absent when BATOR produced an empty ODB.
                     if not os.path.isfile(os.path.join(ecma_src, "ECMA.dd")):
                         logger.info(
@@ -106,7 +160,7 @@ class OdbMerge(Task):
                     # range". Require a non-empty `hdr` in at least one pool.
                     if not _has_observations(ecma_src):
                         logger.warning(
-                            "OdbMerge: skipping subbase {} — no hdr rows in any "
+                            "OdbMerge: skipping subbase {}: no hdr rows in any "
                             "pool (BATOR rejected every report; check its log)",
                             obstype,
                         )
@@ -175,6 +229,21 @@ class OdbMerge(Task):
         # NPROC (= da.da_stream.nbpool for upper air) determines how many shuffle MPI
         # tasks srun launches, which sets the number of output pool files.
         shuffle_bin_cmd = f"./shuffle -iECMA -oECMA -b1 -a{self.obs.nbpool}"
+        if self.method == "4DVAR":
+            # 4D-Var: follow HARMONIE Merge_4d.sh. The pool count is taken
+            # from the merged ECMA.dd and the analysis date, the observation
+            # window margins and the number of time slots are passed to
+            # shuffle so that the merged ECMA becomes a time-slotted base
+            # suitable for the 4D screening (ODB_CCMA_TSLOTS=10 there).
+            na = self._pool_count_from_dd(self.obs.nbpool)
+            shuffle_bin_cmd = (
+                f"./shuffle -iECMA -oECMA -b1 -a{na} "
+                f"-B{yyyy}{mm}{dd}{hh} "
+                f"-L{self.shuffle_left_margin} "
+                f"-R{self.shuffle_right_margin} "
+                f"-T{self.shuffle_timeslots}"
+            )
+            logger.info("OdbMerge: 4D-Var shuffle command: {}", shuffle_bin_cmd)
         with open("env_dump.sh", "w") as fh:
             for key, value in rte.items():
                 fh.write(f"export {key}={shlex.quote(value)}\n")
@@ -183,7 +252,7 @@ class OdbMerge(Task):
         if not os.path.isdir("ECMA"):
             raise RuntimeError("OdbMerge: shuffle did not produce an ECMA database.")
 
-        # --- archive merged ECMA + subbases to DA scratch ---
+        # --- archive merged ECMA + subbases to the DA work area ---
         # ECMA.iomap references ../ECMA.{obstype}/ relative to ECMA/, so
         # subbases must be archived alongside ECMA as siblings.
         archive_subdir = f"{self.obs.family}/odbmerge"

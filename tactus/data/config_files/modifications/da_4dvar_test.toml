@@ -1,0 +1,73 @@
+[general.times]
+  start = "2026-10-01T00:00:00Z"
+  end = "2026-10-01T03:00:00Z"
+  cycle_length = "PT3H"
+  forecast_range = "PT3H"
+
+[platform]
+  obs_dir = "/scratch/swe1814/tactus_data/test_4dvar/observations/@YYYY@/@MM@/@DD@/@HH@"
+  varbc_init_dir = "/perm/sis/da/varbc_init"
+  rttov_coefdir = "/ec/project/accord/IAL-data/data/rtcoef/rttov/"
+  install_dir = "/perm/prt2342/IAL-bins/"
+  # Screening constants (bias_corr, sat_const, nam, errgrib, emissivity
+  # atlases) and the VARBC.cycle cold start template; see screen4d.json.
+  screening_const_dir = "/perm/sis/da/screening_const"
+
+[da]
+  bgcycle = "2026-10-01T00:00:00Z"
+
+[da.surface]
+  # The blended surface analysis remains the first-guess source of the
+  # upper-air chain.
+  active = true
+
+[da.upper_air]
+  active = true
+  method = "4DVAR"
+
+[da.upper_air.shuffle]
+  # HARMONIE Merge_4d.sh semantics. The margins are minutes around the
+  # analysis time and default to the BATOR window (-PT90M / PT3H).
+  timeslots = 10
+  left_margin = -120
+  right_margin = 60
+
+[da.upper_air.screening]
+  cnmexp = "SCRE"
+  window_len = "PT3H"
+  cstop = "h3"
+  dump_suffix = "+0002"
+  varbc = true
+  varbc_cold_start = false
+  ccma_create_direct = true
+  ccma_tslots = 10
+
+[submission]
+  precision = "R64"
+
+[submission.task_exceptions.Canari]
+  NPROC = 16
+
+[submission.task_exceptions.Canari.BATCH]
+  MEM = "#SBATCH --mem=120000MB"
+  NODES = "#SBATCH --nodes=1"
+  NTASKS = "#SBATCH --ntasks=16"
+  WALLTIME = "#SBATCH --time=00:30:00"
+
+# Example resource block for the screening (MASTERODB over the 3 h window);
+# adjust to your site and to namelist.nproc.
+[submission.task_exceptions.Screening]
+  NPROC = 32
+
+[submission.task_exceptions.Screening.BATCH]
+  MEM = "#SBATCH --mem=120000MB"
+  NODES = "#SBATCH --nodes=1"
+  NTASKS = "#SBATCH --ntasks=32"
+  WALLTIME = "#SBATCH --time=00:30:00"
+
+[suite_control]
+  do_assimilation = true
+  mode = "start"
+
+[domain]
+  tstep = 50

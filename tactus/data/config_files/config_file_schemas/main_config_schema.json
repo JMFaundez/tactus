@@ -638,6 +638,11 @@
           "description": "Path to the forecast json config file",
           "default": "@CYCLE@/forecast.json"
         },
+        "screening_input_definition": {
+          "type": "string",
+          "description": "Path to the screening json config file",
+          "default": "@CYCLE@/screen4d.json"
+        },
         "c903_input_definition": {
           "type": "string",
           "description": "Path to the c903 json config file",

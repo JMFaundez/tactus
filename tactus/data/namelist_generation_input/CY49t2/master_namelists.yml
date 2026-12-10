@@ -1920,3 +1920,84 @@ empty:
   NEMJK: {}
   NEMVAR: {}
   NEMWAVELET: {}
+
+f4_screen4d:
+  NAMARG:
+    CNMEXP: ${cfg:da.upper_air.screening.cnmexp,SCRE}
+    NCONF: 2
+  NAMCT0:
+    LSCREEN: true
+    LOBS: true
+    LOBSC1: true
+    LSIMOB: false
+    NCNTVAR: 2
+    NFPOS: 0
+    NFRGDI: 10000
+    NFRHIS: 10000
+    NFRPOS: 10000
+    NFRSDI: 10000
+    NGDITS: [1, 1]
+    NHITS: [1, 1]
+    NPOSTS: [1, 1]
+    NSDITS: [0, 0]
+    NSFXHITS: [0, 0]
+  NAMCT1:
+    N1HIS: 0
+    N1POS: 0
+    N1RES: 0
+    N1SDI: 0
+    N1SFXHIS: 0
+  NAMRIP:
+    CSTOP: ${cfg:da.upper_air.screening.cstop,h3}
+  NAMDYNA:
+    LSLAG: true
+  NAMEMIS_CONF:
+    LDYN_AMSU: ${cfg:da.upper_air.screening.dyn_amsu,false}
+    LICE_AMSU: ${cfg:da.upper_air.screening.ice_amsu,false}
+  NAMSTOPH:
+    LFORCENL: false
+  NAMINI:
+    LBIAS: false
+    LINCR: false
+  NAMVAR:
+    LTOVSCV: true
+    LVARBC: ${cfg:da.upper_air.screening.varbc,true}
+    LCOLDSTART: ${cfg:da.upper_air.screening.varbc_cold_start,false}
+    NCSTART_RAD: ${cfg:da.upper_air.screening.ncstart_rad,2}
+    LCOLDSTART_RAD: ${cfg:da.upper_air.screening.varbc_cold_start,false}
+    L_CHECK_CONVERGENCE: false
+    LCLDSINK: false
+    NFRANA: 10000
+    NGRATS: [1, 1]
+    NITER: 1
+    NSIMU: 1
+    NUPTRA: -1
+    RCVGE: 1.0e-3
+  NEMVAR:
+    NBZONVAR_EW: ${cfg:da.upper_air.screening.nbzonvar_ew,1}
+  NAMOBS:
+    LCACHMT: true
+    LCAPACH: true
+    LRSTBIAS_ODB: false
+    LSLRW10: true
+    L_F_SCR_WORK_TS: false
+    NOBSHOR: 201
+    LAMSUB_FULL: true
+  NAMMKODB:
+    LBIASCV: true
+    LSCATINT: false
+    LTBIASBUFR: false
+    LTBIASC: true
+    L_SCAT_BIASSIG: false
+    NBIASCOR: 0
+  NAMSCC:
+    LPERTURB: ${cfg:da.upper_air.screening.perturb,false}
+    NAEMEMBER: ${cfg:general.member,1}
+    NBTEMDUP: 0
+  NAMSATS:
+    LCO2_DIAG_AIRS: false
+    MEMIS_SW: 1
+  NAMTHLIM:
+    NASCAWVC: 82
+  NEMELBC0A:
+    NECRIPL: 0

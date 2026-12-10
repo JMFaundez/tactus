@@ -119,8 +119,119 @@
           "type": "string",
           "default": "3DVAR",
           "enum": [
-            "3DVAR"
+            "3DVAR",
+            "4DVAR"
           ]
+        },
+        "shuffle": {
+          "description": "ECMA merge (shuffle) settings for the 4D-Var stream (Merge_4d.sh semantics). Defaults derived from the analysis window if absent.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "timeslots": {
+              "description": "Number of observation time slots in the merged ECMA (ODB_CCMA_TSLOTS).",
+              "type": "integer",
+              "minimum": 1,
+              "default": 10
+            },
+            "left_margin": {
+              "description": "Observation window left margin in minutes (ODB_CCMA_LEFT_MARGIN).",
+              "type": "integer",
+              "default": -90
+            },
+            "right_margin": {
+              "description": "Observation window right margin in minutes (ODB_CCMA_RIGHT_MARGIN).",
+              "type": "integer",
+              "default": 90
+            }
+          }
+        },
+        "screening": {
+          "description": "4D screening (IFS configuration 002) settings.",
+          "type": "object",
+          "properties": {
+            "cnmexp": {
+              "description": "Experiment name used for the screening run.",
+              "type": "string",
+              "default": "SCRE"
+            },
+            "window_len": {
+              "description": "Length of the screening integration (4D-Var window).",
+              "type": "string",
+              "default": "PT3H",
+              "format": "duration"
+            },
+            "cstop": {
+              "description": "IFS CSTOP syntax for the screening integration.",
+              "type": "string",
+              "default": "h3"
+            },
+            "dump_suffix": {
+              "description": "Suffix of the model state written at the end of the screening.",
+              "type": "string",
+              "default": "+0002"
+            },
+            "varbc": {
+              "description": "Activate variational bias correction.",
+              "type": "boolean",
+              "default": true
+            },
+            "varbc_cold_start": {
+              "description": "VARBC cold start: use the static template table.",
+              "type": "boolean",
+              "default": false
+            },
+            "ncstart_rad": {
+              "description": "NAMVAR/NCSTART_RAD (0 in a cold start, 2 otherwise).",
+              "type": "integer",
+              "default": 2
+            },
+            "varbc_cycle": {
+              "description": "Template of the VARBC.cycle table from the previous cycle.",
+              "type": "string",
+              "default": "@SCRATCH@/@SYS_NAME@/@PREV_CASE@/archive/@YYYY@/@MM@/@DD@/@HH@/@MEMBER_STR@/VARBC.cycle"
+            },
+            "varbc_template": {
+              "description": "Static VARBC.cycle template used in a cold start.",
+              "type": "string",
+              "default": "@SCREENING_CONST_DIR@/VARBC.cycle"
+            },
+            "ccma_create_direct": {
+              "description": "Create the CCMA ODB and its IOASSIGN before the model run.",
+              "type": "boolean",
+              "default": true
+            },
+            "ccma_tslots": {
+              "description": "ODB_CCMA_TSLOTS value for the screening.",
+              "type": "integer",
+              "default": 10
+            },
+            "odb_verbose": {
+              "description": "Enable ODB tracing and DR_HOOK.",
+              "type": "boolean",
+              "default": false
+            },
+            "dyn_amsu": {
+              "description": "NAMEMIS_CONF/LDYN_AMSU.",
+              "type": "boolean",
+              "default": false
+            },
+            "ice_amsu": {
+              "description": "NAMEMIS_CONF/LICE_AMSU.",
+              "type": "boolean",
+              "default": false
+            },
+            "nbzonvar_ew": {
+              "description": "NEMVAR/NBZONVAR_EW.",
+              "type": "integer",
+              "default": 1
+            },
+            "perturb": {
+              "description": "NAMSCC/LPERTURB (inline perturbations).",
+              "type": "boolean",
+              "default": false
+            }
+          }
         },
         "obs_types": {
           "description": "Observation types of the chain, one ObsIngestion task each.",

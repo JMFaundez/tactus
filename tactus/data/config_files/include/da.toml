@@ -188,5 +188,96 @@
 [da.providers.MF]
   obs_step = "PT1H"
 
+[da.providers.ARCUS]
+  obs_step = "PT1H"
+
+[da.providers.ARCUS.obstypes.synop]
+  obs_step = "PT0H"
+  format = "OBSOUL"
+  candidates = [
+    "obsoul_1_xxxxxx_hu_{ymdhh}",
+    "obsoul_1_xxxxxy_hu_{ymdhh}",
+    "obsoul_1_xxxxxy_at_{ymdhh}",
+    "obsoul_1_xxxxxy_cz_{ymdhh}",
+    "obsoul_1_xxxxxy_sk_{ymdhh}",
+    "obsoul_1_xxxxxy_ro_{ymdhh}",
+    "obsoul_1_xxxxxy_si_{ymdhh}",
+    "obsoul_1_xxxxxy_cr_{ymdhh}",
+    "obsoul_1_xxxxxy_pl_{ymdhh}",
+  ]
+
+[da.providers.ARCUS.obstypes.amdar]
+  format = "OBSOUL"
+  candidates = ["obsoul_2_xxxxxx_xx_{ymdhh}", "obsoul_2_ehs_eu_{ymdhh}"]
+
+[da.providers.ARCUS.obstypes.geowind]
+  obs_step = "PT0H"
+  format = "BUFR"
+  candidates = ["geow{ymdhh}"]
+
+[da.providers.ARCUS.obstypes.temp]
+  format = "OBSOUL"
+  candidates = ["obsoul_5_xxxxxx_xx_{ymdhh}"]
+
+[da.providers.ARCUS.obstypes.amsua]
+  format = "BUFR"
+  candidates = [
+    "amsua{ymdhh}"
+  ]
+
+[da.providers.ARCUS.obstypes.amsub]
+  format = "BUFR"
+  candidates = [
+    "amsub{ymdhh}"
+  ]
+
+[da.providers.ARCUS.obstypes.iasi]
+  format = "BUFR"
+  candidates = [
+    "iasi{ymdhh}"
+  ]
+
+[da.providers.ARCUS.obstypes.ascat]
+  format = "BUFR"
+  candidates = [
+    "ascat{ymdhh}"
+  ]
+
 [da.providers.MARS]
   # Add ECMWF MARS observation types below
+
+[da.upper_air.screening]
+  # Experiment name used for the screening run and its output files
+  cnmexp = "SCRE"
+  # Length of the screening integration (4D-Var window)
+  window_len = "PT3H"
+  # IFS CSTOP syntax for the screening integration
+  cstop = "h3"
+  # Suffix of the model state written at the end of the screening
+  dump_suffix = "+0002"
+  # Variational bias correction
+  varbc = true
+  varbc_cold_start = false
+  ncstart_rad = 2
+  varbc_cycle = "@SCRATCH@/@SYS_NAME@/@PREV_CASE@/archive/@YYYY@/@MM@/@DD@/@HH@/@MEMBER_STR@/VARBC.cycle"
+  varbc_template = "@SCREENING_CONST_DIR@/VARBC.cycle"
+  # ODB / CCMA settings
+  ccma_create_direct = true
+  ccma_tslots = 10
+  odb_verbose = false
+  # Screening specific namelist flags
+  dyn_amsu = false
+  ice_amsu = false
+  nbzonvar_ew = 1
+  perturb = false
+
+# Merge (OdbMerge) settings used when da.upper_air.method = "4DVAR".
+# These follow the HARMONIE Merge_4d.sh semantics: shuffle is given the
+# analysis base date, the observation window margins and the number of
+# time slots, so that the merged ECMA is a time-slotted virtual base
+# suitable for the 4D screening. The margins default to the BATOR window
+# of the stream, expressed in minutes around the analysis time.
+[da.upper_air.shuffle]
+  timeslots = 10
+  left_margin = -90
+  right_margin = 90
