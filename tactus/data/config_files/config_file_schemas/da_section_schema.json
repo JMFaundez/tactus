@@ -13,7 +13,8 @@
         "MARS",
         "MF",
         "RMI",
-        "UWC"
+        "UWC",
+        "ARCUS"
       ]
     },
     "bgcycle": {
@@ -304,51 +305,66 @@
       }
     },
     "providers": {
-      "type": "object",
-      "properties": {
-        "example_institute": {
-          "type": "object",
-          "properties": {
-            "obs_step": {
-              "description": "Observation input file template time resolution.",
-              "type": "string",
-              "default": "PT1H",
-              "format": "duration"
-            },
-            "obstypes": {
-              "type": "object",
-              "properties": {
-                "example_observation_type": {
-                  "type": "object",
-                  "properties": {
-                    "obs_step": {
-                      "description": "Type specific input file template time resolution.",
-                      "type": "string",
-                      "format": "duration"
-                    },
-                    "format": {
-                      "description": "Observation format identifier.",
-                      "type": "string",
-                      "enum": [
-                        "OBSOUL",
-                        "BUFR",
-                        "NETCDF"
-                      ]
-                    },
-                    "candidates": {
-                      "description": "List of file templates.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+       "type": "object",
+       "properties": {
+         "obs_step": {
+           "description": "Observation input file template time resolution.",
+           "type": "string",
+           "default": "PT1H",
+           "format": "duration"
+         },
+         "filter_input": {
+           "description": "Consolidated conventional input file template, e.g. 'ob{ymdhh}'. When set, obstypes without candidates (or with an explicit filter_names entry) are staged from the files the filter_rules splitter writes when splitting this input.",
+           "type": "string"
+         },
+         "filter_binary": {
+           "description": "bufr_filter binary (ecCodes); resolved from PATH when no absolute path is given.",
+           "type": "string",
+           "default": "bufr_filter"
+         },
+         "filter_rules": {
+           "description": "bufr_filter rules file that splits the consolidated input into the per-type files 'BUFR.<name>' via the parameterised write statement.",
+           "type": "string"
+         },
+         "obstypes": {
+           "type": "object",
+           "properties": {
+             "example_observation_type": {
+               "type": "object",
+               "properties": {
+                 "obs_step": {
+                   "description": "Type specific input file template time resolution.",
+                   "type": "string",
+                   "format": "duration"
+                 },
+                 "format": {
+                   "description": "Observation format identifier.",
+                   "type": "string",
+                   "enum": [
+                     "OBSOUL",
+                     "BUFR",
+                     "NETCDF"
+                   ]
+                 },
+                 "candidates": {
+                   "description": "List of file templates.",
+                   "type": "array",
+                   "items": {
+                     "type": "string"
+                   }
+                 },
+                 "filter_names": {
+                   "description": "Names of the BUFR.<name> files the splitter writes for this obs type; defaults to the obs type itself.",
+                   "type": "array",
+                   "items": {
+                     "type": "string"
+                   }
+                 }
+               }
+             }
+           }
+         }
+       }
     }
   }
 }

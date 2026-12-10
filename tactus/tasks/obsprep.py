@@ -74,6 +74,14 @@ class ObsPrep(Task):
             )
         )
 
+        self.filter_binary = self.platform.substitute(
+            self.obs.provider.get("filter_binary", "bufr_filter")
+        )
+        self.filter_input = self.obs.provider.get("filter_input", "")
+        self.filter_rules = self.obs.provider.get("filter_rules", "")
+        self._filter_runs = {}
+        self._filter_tmpdirs = []
+
         logger.debug(
             "Constructed ObsPrep for family={} obs_provider={} obs_step={}min",
             self.obs.family,
@@ -92,38 +100,42 @@ class ObsPrep(Task):
         ymdhh = self.basetime.strftime("%Y%m%d%H")
 
         available_types = []
+        try:
+            for obstype in self.obs.obs_types:
+                staged = self._stage_obstype(obstype)
+                if staged:
+                    available_types.append(obstype)
+                else:
+                    logger.warning(
+                        "ObsPrep: obs type '{}' not available for {}",
+                        obstype,
+                        ymdhh,
+                    )
 
-        for obstype in self.obs.obs_types:
-            staged = self._stage_obstype(obstype)
-            if staged:
-                available_types.append(obstype)
-            else:
-                logger.warning(
-                    "ObsPrep: obs type '{}' not available for {}", obstype, ymdhh
+            if not available_types:
+                raise RuntimeError(
+                    f"ObsPrep: no observation types were available for {ymdhh}"
+                    f"\nin {self.platform.substitute(self.obs_dir)}."
+                    "\nCannot proceed with assimilation."
                 )
 
-        if not available_types:
-            raise RuntimeError(
-                f"ObsPrep: no observation types were available for {ymdhh}"
-                f"\nin {self.platform.substitute(self.obs_dir)}."
-                "\nCannot proceed with assimilation."
+            obstypes_file = f"obstypes_{ymdhh}"
+            with open(obstypes_file, "w") as fh:
+                fh.write("\n".join(available_types) + "\n")
+            out_dir = os.path.join(self.da_dir, f"{self.obs.family}/obsprep")
+            tactusmakedirs(out_dir)
+            logger.info(
+                "ObsPrep: available obs types for {}: {} in {}",
+                ymdhh,
+                available_types,
+                out_dir,
             )
 
-        obstypes_file = f"obstypes_{ymdhh}"
-        with open(obstypes_file, "w") as fh:
-            fh.write("\n".join(available_types) + "\n")
-        out_dir = os.path.join(self.da_dir, f"{self.obs.family}/obsprep")
-        tactusmakedirs(out_dir)
-        logger.info(
-            "ObsPrep: available obs types for {}: {} in {}",
-            ymdhh,
-            available_types,
-            out_dir,
-        )
-
-        for f in os.listdir("."):
-            if f not in ["config.toml"] and os.path.isfile(f):
-                self.fmanager.output(f, out_dir, provider_id="copy")
+            for f in os.listdir("."):
+                if f not in ["config.toml"] and os.path.isfile(f):
+                    self.fmanager.output(f, out_dir, provider_id="copy")
+        finally:
+            self._cleanup_filter_runs()
 
     # ------------------------------------------------------------------
     # Private helpers
@@ -182,8 +194,6 @@ class ObsPrep(Task):
         candidates = spec.get("candidates", [])
         fmt = spec.get("format", "")
         local_name = f"{fmt}.{obstype}" if fmt else spec.get("local_name", obstype)
-        if not candidates:
-            return False
 
         # Per-obstype obs_step ovehhides the provider-level default.
         # Set obs_step = 0 in the provider spec for geostationary obs
@@ -193,6 +203,12 @@ class ObsPrep(Task):
             obs_step = as_timedelta(obs_step)
         except KeyError:
             obs_step = self.obs.obs_step
+
+        if self.filter_input and (spec.get("filter_names") or not candidates):
+            return self._stage_filtered_obstype(obstype, spec, local_name, obs_step)
+
+        if not candidates:
+            return False
 
         collected = []
         for slot in self._window_slots(obs_step):
@@ -234,6 +250,112 @@ class ObsPrep(Task):
                         os.unlink(path)
 
         return True
+
+    def _stage_filtered_obstype(self, obstype, spec, local_name, obs_step):
+        """Stage *obstype* from the split of the consolidated provider input.
+
+        Returns True when at least one file was found and merged.
+        """
+        if not self.filter_rules:
+            raise RuntimeError(
+                f"ObsPrep: provider '{self.obs.obs_provider}' defines "
+                "filter_input but no filter_rules file is set."
+            )
+
+        names = spec.get("filter_names") or [obstype]
+        paths = []
+        for _slot, files in self._filter_runs_for(obs_step):
+            for name in names:
+                path = files.get(name)
+                if path is not None:
+                    paths.append(path)
+
+        if not paths:
+            return False
+
+        self._merge_files(paths, local_name, obstype)
+        logger.debug(
+            "ObsPrep: staged {} from bufr_filter outputs {}",
+            local_name,
+            names,
+        )
+        return True
+
+    def _filter_runs_for(self, obs_step):
+        """Split the consolidated input for every window slot; cached.
+
+        Returns a list of ``(slot, {name: path})`` entries, one per slot
+        that produced at least one file, in slot order. The bufr_filter
+        outputs live in per-slot temporary directories which are removed
+        when the task completes. The result is cached per ``obs_step`` so
+        that every filtered obs type shares the same runs.
+        """
+        if obs_step in self._filter_runs:
+            return self._filter_runs[obs_step]
+
+        rules = self.platform.substitute(self.filter_rules)
+        if not os.path.isfile(rules):
+            raise RuntimeError(
+                f"ObsPrep: bufr_filter rules file '{rules}' not found."
+            )
+
+        runs = []
+        try:
+            for slot in self._window_slots(obs_step):
+                (syyyy, smm, sdd, shh) = split_date(slot)
+                slot_ymdhh = f"{syyyy}{smm}{sdd}{shh}"
+                subst = {
+                    "ymdhh": slot_ymdhh,
+                    "yyyy": syyyy,
+                    "mm": smm,
+                    "dd": sdd,
+                    "hh": shh,
+                }
+                src_dir = self.platform.substitute(self.obs_dir, basetime=slot)
+                input_name = self.filter_input.format(**subst)
+                path, is_tmp = self._collect_file(os.path.join(src_dir, input_name))
+                if path is None:
+                    continue
+                out_dir = tempfile.mkdtemp(
+                    prefix=f"bufr_filter_{slot_ymdhh}.", dir="."
+                )
+                self._filter_tmpdirs.append(out_dir)
+                try:
+                    cmd = [self.filter_binary, rules, path]
+                    subprocess.run(cmd, check=True, cwd=out_dir)
+                finally:
+                    if is_tmp:
+                        with contextlib.suppress(OSError):
+                            os.unlink(path)
+                files = {}
+                for f in sorted(os.listdir(out_dir)):
+                    fpath = os.path.join(out_dir, f)
+                    if not f.startswith("BUFR.") or not os.path.isfile(fpath):
+                        continue
+                    if os.path.getsize(fpath) > 0:
+                        files[f[len("BUFR."):]] = fpath
+                if files:
+                    runs.append((slot, files))
+                    logger.debug(
+                        "ObsPrep: bufr_filter split slot {} into {}",
+                        slot_ymdhh,
+                        sorted(files),
+                    )
+        except subprocess.CalledProcessError as e:
+            raise RuntimeError(
+                "ObsPrep: bufr_filter failed while splitting the "
+                f"consolidated input (return code {e.returncode})."
+            ) from e
+
+        self._filter_runs[obs_step] = runs
+        return runs
+
+    def _cleanup_filter_runs(self):
+        """Remove the temporary bufr_filter output directories, if any."""
+        for out_dir in self._filter_tmpdirs:
+            shutil.rmtree(out_dir, ignore_errors=True)
+        self._filter_tmpdirs = []
+        self._filter_runs = {}
 
     def _collect_file(self, src, obstype=None):
         """Return (path, is_temp) for *src* or *src*.gz.

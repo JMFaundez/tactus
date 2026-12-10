@@ -14,6 +14,7 @@
   screening_const_dir = "/perm/sis/da/screening_const"
 
 [da]
+  obs_provider = "ARCUS"
   bgcycle = "2026-10-01T00:00:00Z"
 
 [da.surface]

@@ -187,37 +187,36 @@
 
 [da.providers.MF]
   obs_step = "PT1H"
-
 [da.providers.ARCUS]
   obs_step = "PT1H"
+  filter_input = "ob{ymdhh}"
+  filter_binary = "bufr_filter"
+  filter_rules = "@TACTUS_HOME@/aux/bufr_filter/arcus.rules"
 
 [da.providers.ARCUS.obstypes.synop]
-  obs_step = "PT0H"
-  format = "OBSOUL"
-  candidates = [
-    "obsoul_1_xxxxxx_hu_{ymdhh}",
-    "obsoul_1_xxxxxy_hu_{ymdhh}",
-    "obsoul_1_xxxxxy_at_{ymdhh}",
-    "obsoul_1_xxxxxy_cz_{ymdhh}",
-    "obsoul_1_xxxxxy_sk_{ymdhh}",
-    "obsoul_1_xxxxxy_ro_{ymdhh}",
-    "obsoul_1_xxxxxy_si_{ymdhh}",
-    "obsoul_1_xxxxxy_cr_{ymdhh}",
-    "obsoul_1_xxxxxy_pl_{ymdhh}",
-  ]
+  # Staged from the split outputs named BUFR.synop.
+  format = "BUFR"
+
+[da.providers.ARCUS.obstypes.gpssol]
+  format = "BUFR"
 
 [da.providers.ARCUS.obstypes.amdar]
-  format = "OBSOUL"
-  candidates = ["obsoul_2_xxxxxx_xx_{ymdhh}", "obsoul_2_ehs_eu_{ymdhh}"]
+  # The arcus rules file writes aircraft reports as BUFR.amdaromm.
+  format = "BUFR"
+  filter_names = ["amdaromm"]
+
+[da.providers.ARCUS.obstypes.temp]
+  format = "BUFR"
+
+[da.providers.ARCUS.obstypes.wp]
+  # The arcus rules file writes European wind profilers as BUFR.europro.
+  format = "BUFR"
+  filter_names = ["europro"]
 
 [da.providers.ARCUS.obstypes.geowind]
   obs_step = "PT0H"
   format = "BUFR"
   candidates = ["geow{ymdhh}"]
-
-[da.providers.ARCUS.obstypes.temp]
-  format = "OBSOUL"
-  candidates = ["obsoul_5_xxxxxx_xx_{ymdhh}"]
 
 [da.providers.ARCUS.obstypes.amsua]
   format = "BUFR"
